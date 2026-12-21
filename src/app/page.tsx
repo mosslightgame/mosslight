@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ForestSpirit } from "@/components/ForestSpirit";
 import { BottomNav, type ActiveTab } from "@/components/BottomNav";
 import { JournalView } from "@/components/JournalView";
+import { CareView } from "@/components/CareView";
+import { LoreView } from "@/components/LoreView";
+import { VaultView } from "@/components/VaultView";
 import { playSpiritCue, triggerSpiritHaptic } from "@/audio/spiritCue";
 import {
   db,
@@ -25,6 +28,12 @@ export default function HomePage() {
   const [state, setState] = useState<SpiritState>(DEFAULT_SPIRIT_STATE);
   const [reaction, setReaction] = useState<SpiritReaction>("idle");
   const [activeTab, setActiveTab] = useState<ActiveTab>("sanctuary");
+  const [vaultOpen, setVaultOpen] = useState(false);
+
+  const refreshState = useCallback(async () => {
+    const loaded = await getOrInitSpiritState();
+    setState(loaded);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -43,13 +52,15 @@ export default function HomePage() {
   const applySpiritSignal = (
     nextReaction: SpiritReaction,
     nextMood: SpiritMood,
-    feedDelta = 0
+    feedDelta = 0,
+    resonanceDelta = 0
   ) => {
     setState((prev) => {
       const updated: SpiritState = {
         ...prev,
         mood: nextMood,
         feedCount: prev.feedCount + feedDelta,
+        resonance: prev.resonance + resonanceDelta,
       };
       db.spirit.put(updated).catch(() => {});
       return updated;
@@ -83,13 +94,20 @@ export default function HomePage() {
             Mosslight
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={toggleMode}
             className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--accent-amber)]"
           >
             {state.mode === "story" ? "Story" : "Drift"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setVaultOpen((prev) => !prev)}
+            className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-primary)]"
+          >
+            {vaultOpen ? "Back" : "Vault"}
           </button>
           <button
             type="button"
@@ -108,59 +126,57 @@ export default function HomePage() {
       </header>
 
       <div className="flex-1 overflow-y-auto px-5 py-5">
-        {activeTab === "sanctuary" && (
-          <section className="flex min-h-full flex-col items-center justify-center gap-6">
-            <ForestSpirit mood={state.mood} reaction={reaction} name={state.name} />
+        {vaultOpen ? (
+          <VaultView spiritState={state} onRestored={refreshState} />
+        ) : (
+          <>
+            {activeTab === "sanctuary" && (
+              <section className="flex min-h-full flex-col items-center justify-center gap-6">
+                <ForestSpirit mood={state.mood} reaction={reaction} name={state.name} />
 
-            <div className="flex gap-4 text-xs text-[var(--text-muted)]">
-              <span>Feeds: {state.feedCount}</span>
-              <span>·</span>
-              <span>Resonance: {state.resonance}</span>
-            </div>
+                <div className="flex gap-4 text-xs text-[var(--text-muted)]">
+                  <span>Feeds: {state.feedCount}</span>
+                  <span>·</span>
+                  <span>Resonance: {state.resonance}</span>
+                </div>
 
-            <div className="grid w-full grid-cols-2 gap-2">
-              {REACTION_TESTS.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => applySpiritSignal(item.reaction, item.mood, 0)}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs text-[var(--text-primary)] transition hover:border-[var(--accent-moss)]/60"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+                <div className="grid w-full grid-cols-2 gap-2">
+                  {REACTION_TESTS.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => applySpiritSignal(item.reaction, item.mood, 0, 0)}
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs text-[var(--text-primary)] transition hover:border-[var(--accent-moss)]/60"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
-        {activeTab === "journal" && <JournalView onSpiritSignal={applySpiritSignal} />}
+            {activeTab === "journal" && <JournalView onSpiritSignal={applySpiritSignal} />}
 
-        {activeTab === "care" && (
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-center">
-            <p className="text-sm font-medium text-[var(--text-primary)]">Care & Grove</p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Clean, Play (Lantern Thread), Gather, and Listen/Watch/Read arrive in Step 7.
-            </p>
-          </section>
-        )}
+            {activeTab === "care" && <CareView onSpiritSignal={applySpiritSignal} />}
 
-        {activeTab === "lore" && (
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-            <p className="text-xs uppercase tracking-[0.16em] text-[var(--accent-amber)]">
-              Arc I · Hollowfolk
-            </p>
-            <h2 className="mt-1 text-base font-medium text-[var(--text-primary)]">
-              Chapter 1: The First Moss
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-              Light gathers in the roots before anyone remembers how to name it. The Hollowfolk left
-              no commands behind—only quiet marks in the bark for whoever listens without haste.
-            </p>
-          </section>
+            {activeTab === "lore" && (
+              <LoreView
+                mode={state.mode}
+                feedCount={state.feedCount}
+                resonance={state.resonance}
+              />
+            )}
+          </>
         )}
       </div>
 
-      <BottomNav active={activeTab} onChange={setActiveTab} />
+      <BottomNav
+        active={activeTab}
+        onChange={(tab) => {
+          setVaultOpen(false);
+          setActiveTab(tab);
+        }}
+      />
     </main>
   );
 }
