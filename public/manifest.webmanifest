@@ -1,0 +1,22 @@
+{
+  "name": "Mosslight",
+  "short_name": "Mosslight",
+  "description": "A quiet forest companion for your inner weather. Local-first, zero-judgment.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1110",
+  "theme_color": "#0d1110",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
